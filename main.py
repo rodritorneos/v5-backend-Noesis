@@ -1,8 +1,9 @@
+
 from typing import List
 from sqlalchemy.orm import Session
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from models import Feedback, Oracion, Puntaje, Usuario, Docente
+from models import Base, Feedback, Oracion, Puntaje, Usuario, Docente
 from schemas import (
     UsuarioChangePassword,
     UsuarioUpdateProfile,
@@ -25,7 +26,7 @@ from schemas import (
     EstudianteEstadisticas,
     UsuarioHistorialResponse
 )
-from database import get_db
+from database import get_db, engine
 import requests
 import re
 import torch
@@ -37,6 +38,9 @@ from difflib import SequenceMatcher
 from pydub import AudioSegment
 from gtts import gTTS
 import os
+
+# Crear las tablas en la base de datos
+Base.metadata.create_all(bind=engine)
 
 # Configuración
 REF_FILE = "voz_ref.wav"
@@ -143,10 +147,11 @@ def get_user_by_username(db: Session, username: str):
 
 # Función create_user actualizada
 def create_user(db: Session, username: str, email: str, password: str):
-    db_user = Usuario(username=username, email=email, password=password)  # ← INCLUIR USERNAME
-    db.add(db_user)
-    db.commit()
-    db.refresh(db_user)
+    db_user = Usuario(username=username, email=email, password=password)
+    db.add(db_user)  # Asegurarse de que el objeto esté agregado a la sesión
+    db.commit()  # Hacer commit para guardar los cambios
+    db.refresh(db_user)  # Refrescar el objeto para obtener el ID
+    return db_user
     
     # Crear puntaje inicial
     db_puntaje = Puntaje(
@@ -171,8 +176,8 @@ def get_teacher_by_username(db: Session, username: str):
 def create_teacher(db: Session, username: str, email: str, password: str):
     db_teacher = Docente(username=username, email=email, password=password, institucion="CCJCALLAO")
     db.add(db_teacher)
-    db.commit()
-    db.refresh(db_teacher)
+    db.commit()  # Asegurarse de hacer commit
+    db.refresh(db_teacher)  # Refrescar el objeto para obtener el ID
     return db_teacher
 
 # =========== FUNCIONES para obtener información de los estudiantes y obtener su progreso ========== #
